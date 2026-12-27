@@ -1,0 +1,69 @@
+This is optional! just make sure you have a playstation that is running cachey linux, your fine.
+
+PS4 LINUX
+======================
+This is a summary of the steps used on an original PS4 (firmware 13.52) that was
+already jailbroken with GoldHEN. Other firmware versions or PS4 models can need
+different files and steps. Check the PS4 Linux tutorial you followed for yours.
+
+SAFETY RULES
+- Do not update the PS4 system software.
+- Stay signed out of PlayStation Network.
+- Only use links from the guide. Type the exploit address exactly.
+- Never forward a router port to the PS4. Use Tailscale to reach it from outside.
+- Linux on the PS4 is lost on every power cut or restart. The install on the
+  drive stays safe, and the steps in PART 3 bring it back.
+
+PART 1: FILES NEEDED (on the PC)
+1. bzImage            the kernel (ours was bzImage.4-Server renamed to bzImage)
+2. initramfs.cpio.gz  the startup image
+3. distro.tar.xz      the Linux system (CachyOS). The file must be named exactly
+                      distro.tar.xz or the installer will not find it.
+
+PART 2: COPY THE FILES TO THE PS4 (from the PC)
+1. Run GoldHEN on the PS4 (see PART 3, steps 1 to 3). GoldHEN has an FTP server
+   on port 2121.
+2. In FileZilla, connect to the PS4's address on port 2121.
+3. Make a folder /data/linux/boot/ and copy bzImage and initramfs.cpio.gz
+   into it. The loader looks in this exact folder.
+4. Copy distro.tar.xz into /user/system/boot/ (the installer sees this as
+   /ps4hdd/system/boot/).
+
+PART 3: START LINUX (every time)
+1. Turn the PS4 on. Stay signed out of PlayStation Network.
+2. Open the PS4 web browser and type the exploit address from the guide exactly,
+   including http:// (ours was http://webkitty.arabpixel.net).
+3. Run the exploit, choose GoldHEN, and wait for the GoldHEN loaded message.
+4. Scroll down, click the Linux tab, and wait for it to finish caching.
+5. Load the Linux Loader. The screen goes dark. Wait a few minutes and do not
+   press anything.
+6. When the desktop appears, Linux is running.
+
+PART 4: FIRST-TIME INSTALL TO THE INTERNAL DRIVE
+1. The Linux Loader boots a rescue shell and runs the installer script
+   (install-linux-int.sh).
+2. If it says it cannot find distro.tar.xz, make the folder and move the file:
+     mkdir -p /ps4hdd/system/boot
+     mv <where the file is>/distro.tar.xz /ps4hdd/system/boot/
+   Then run the installer again.
+3. When it asks for the storage size, type a plain number such as 100
+   (not "100 GB").
+4. The install takes about an hour and looks slow. Wait until it says it is
+   completed.
+5. Press Ctrl+D in the shell to boot into Linux.
+
+PART 5: AFTER IT WORKS
+- Set a new password for the user account (the default password is publicly known).
+- Install openssh, start it (sudo systemctl enable --now sshd), then connect from
+  your PC with: ssh user@<the PS4's address>
+- Update the system with: sudo pacman -Syu (can take 30 minutes or more).
+  Do not turn the PS4 off while it runs.
+- Allow the services you use through the firewall (ufw) for your home network only.
+
+IF SOMETHING GOES WRONG
+- "Failed to load file: bzImage": the files are not in /data/linux/boot/ on the
+  PS4. Copy them again.
+- Rescue shell (a text screen with ~ #): the install was not found or is not
+  finished. Do not delete anything, and ask for help.
+- The exploit page fails or the PS4 freezes: turn the PS4 off, turn it on again and
+  retry from the start.
