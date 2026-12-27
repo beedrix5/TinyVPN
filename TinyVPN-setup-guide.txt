@@ -44,7 +44,9 @@ CONTENTS
     Putting Linux on a PS4 isn't covered here. Any computer with a Linux that
     uses systemd, plus Python 3.10 or newer, works too.
   - A free Tailscale account: https://tailscale.com
-  - The project's files (this folder) on your laptop
+  - The project's files (this folder) on your laptop. From GitHub: Code >
+    Download ZIP, then extract it. If the folder ends up with another name,
+    like tinyvpn-main, use that name in step 7.
 
 
 2. CONNECT TO THE SERVER
@@ -53,6 +55,8 @@ SERVER (with its own screen and keyboard, once):
   Turn on remote login:
       sudo systemctl enable --now sshd
   (On Ubuntu or Debian: sudo apt install openssh-server)
+  If the server uses the ufw firewall, let remote login through:
+      sudo ufw allow ssh
   Find its address. Look for something like 192.168.1.20:
       ip -4 addr
 
@@ -140,6 +144,12 @@ this is the cause.
 
 7. INSTALL THE CONTROL PANEL AND THE DASHBOARD
 ----------------------------------------------
+SERVER: install what the features use.
+  CachyOS or Arch:
+      sudo pacman -S --needed python nftables polkit iw tmux
+  Ubuntu or Debian:
+      sudo apt install python3 nftables polkitd pkexec iw tmux
+
 LAPTOP: copy this folder to the server.
       scp -r tinyvpn-open-source USER@SERVER_IP:
 
@@ -240,7 +250,19 @@ The backup, auto-stop and Start/Stop features expect:
   - a Paper server in ~/minecraft, with the file paper.jar
   - a service called "minecraft" that runs it in a tmux session called "mc"
 
-SERVER: create /etc/systemd/system/minecraft.service with this text. Replace
+SERVER: if you don't have a Minecraft server yet:
+  1. Install tmux (step 7) and the Java version that Paper asks for.
+  2. Make a folder called minecraft in your home folder. Download Paper from
+     https://papermc.io/downloads/paper into it, and rename it to paper.jar.
+  3. Start it once. It stops by itself and makes a file called eula.txt:
+         cd ~/minecraft
+         java -jar paper.jar --nogui
+  4. Read Minecraft's EULA. If you agree, change eula=false to eula=true:
+         nano eula.txt
+
+Then create the service:
+      sudo nano /etc/systemd/system/minecraft.service
+Paste this text, then save with Ctrl+O, Enter, and leave with Ctrl+X. Replace
 USER, and lower 3G and 4G if the server has little memory.
 
     [Unit]
@@ -265,6 +287,9 @@ USER, and lower 3G and 4G if the server has little memory.
       sudo systemctl enable --now minecraft
   Run ./install-server.sh again, so that it adds the backups.
 
+  To type Minecraft commands, open its console with: tmux attach -t mc
+  Leave it running with Ctrl+B, then D. Ctrl+C would stop the server.
+
 Backups are made at 4 AM by the server's clock, in ~/minecraft-backups. The
 last 7 are kept, plus the last 3 you made by hand.
 
@@ -282,7 +307,8 @@ The world you had is moved aside, not deleted.
 ------------
 Every app needs Tailscale installed and signed in on that device.
 
-Linux:
+Linux (Ubuntu's normal desktop has most of this already):
+      sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-cryptography
       python3 app.py --install
   Open TinyVPN from your apps menu. In Settings, choose "Tailscale" under
   "Connect with", and enter SERVER as the exit node name.
@@ -295,7 +321,9 @@ Windows:
   3. To offer it on your control panel, copy TinyVPN.exe to ~/tinyvpn on the
      server.
 
-Android (built on Linux; android/build.sh lists the tools it needs):
+Android (built on Linux). This is the hardest part, because you have to collect
+the build tools yourself: the top of android/build.sh lists them. You can skip
+it, since Tailscale's own app and the control panel in a browser do the same.
       PANEL_IP=TS_IP NODE=SERVER TOOLS=FOLDER android/build.sh
   Copy tinyvpn.apk to ~/tinyvpn on the server, then open the control panel on
   the Android device to install it. Keep the two android.* files in
