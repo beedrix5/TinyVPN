@@ -1,0 +1,366 @@
+TINYVPN: HOW IT WAS SET UP, STEP BY STEP
+========================================
+
+What you end up with:
+  - A PS4 (or any Linux computer) that works as your own VPN server
+  - Ad blocking on your devices
+  - Control panel: turn the laptop's VPN on and off, see and kick devices
+  - Dashboard:     temperature, traffic, what's running, start/stop buttons,
+                   Minecraft backups, phone alerts
+  - One-button apps for Linux, Windows and Android
+
+Words in CAPITALS are for you to replace:
+  USER        your user name on the server
+  SERVER_IP   the server's address on your home network, like 192.168.1.20
+  TS_IP       the server's Tailscale address, which starts with 100.
+  SERVER      the server's name in Tailscale. Ours is playstation4.
+
+Where to type commands: each step says SERVER or LAPTOP. Run commands one at
+a time. Passwords don't show while you type them, and that's normal.
+
+
+CONTENTS
+  1.  What you need
+  2.  Connect to the server
+  3.  Install Tailscale on the server
+  4.  Make the server a VPN (exit node)
+  5.  Connect your other devices
+  6.  Block ads
+  7.  Install the control panel and the dashboard
+  8.  Passwords and extra permissions
+  9.  Use the control panel (VPN manager)
+  10. Use the dashboard (PS4 manager)
+  11. Phone alerts
+  12. Minecraft (optional)
+  13. The apps
+  14. Let a friend use the VPN
+  15. If something doesn't work
+  16. Undo it
+
+
+1. WHAT YOU NEED
+----------------
+  - A server that stays on. Ours is a PS4 that already runs Linux (CachyOS).
+    Putting Linux on a PS4 isn't covered here. Any computer with a Linux that
+    uses systemd, plus Python 3.10 or newer, works too.
+  - A free Tailscale account: https://tailscale.com
+  - The project's files (this folder) on your laptop
+
+
+2. CONNECT TO THE SERVER
+------------------------
+SERVER (with its own screen and keyboard, once):
+  Turn on remote login:
+      sudo systemctl enable --now sshd
+  (On Ubuntu or Debian: sudo apt install openssh-server)
+  Find its address. Look for something like 192.168.1.20:
+      ip -4 addr
+
+LAPTOP:
+  Connect. Type "yes" if it asks about the fingerprint, then the SERVER's
+  password:
+      ssh USER@SERVER_IP
+  Everything you type there now runs on the server. Leave with: exit
+
+  Optional, so you don't need the password each time:
+      ssh-keygen -t ed25519
+      ssh-copy-id USER@SERVER_IP
+
+
+3. INSTALL TAILSCALE ON THE SERVER
+----------------------------------
+SERVER:
+  CachyOS or Arch:
+      sudo pacman -S --needed tailscale
+      sudo systemctl enable --now tailscaled
+  Most other systems:
+      curl -fsSL https://tailscale.com/install.sh | sh
+
+  Sign in. It shows a link: open it in any browser and log in.
+      sudo tailscale up
+  See the server's Tailscale address (TS_IP). Write it down:
+      tailscale ip -4
+
+  Copying the link in a terminal: select it with the mouse, then press
+  Ctrl+Shift+C. Plain Ctrl+C cancels the command.
+
+
+4. MAKE THE SERVER A VPN (EXIT NODE)
+------------------------------------
+SERVER:
+  Let it pass on other devices' traffic, and offer it as an exit node:
+      sudo sh -c 'printf "net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n" > /etc/sysctl.d/99-tailscale.conf'
+      sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+      sudo tailscale set --advertise-exit-node
+
+BROWSER:
+  1. Open https://login.tailscale.com/admin/machines
+  2. Find the server, click the three dots, then "Edit route settings".
+  3. Tick "Use as exit node" and save.
+  4. In the same menu, choose "Disable key expiry", so the server doesn't get
+     logged out while you're away.
+
+No router changes are needed. It works at home and away.
+
+
+5. CONNECT YOUR OTHER DEVICES
+-----------------------------
+Install Tailscale on each one and sign in with THE SAME account.
+
+  iPhone    App Store. In Tailscale: Exit Node > SERVER.
+  Android   Play Store. In Tailscale: Exit node > SERVER.
+  Windows   https://tailscale.com/download/windows
+            Tailscale icon by the clock > Exit nodes > SERVER. Also turn on
+            "Allow local network access".
+  Linux     curl -fsSL https://tailscale.com/install.sh | sh
+            sudo tailscale up --operator=$USER
+            Turn the VPN on:
+              tailscale set --exit-node=SERVER --exit-node-allow-lan-access=true
+            Turn it off:
+              tailscale set --exit-node=
+
+To test it, use your phone on mobile data with Wi-Fi off. A "what's my IP"
+site should then show your HOME address. At home the address is the same with
+the VPN on or off, so that test only works away from home.
+
+
+6. BLOCK ADS
+------------
+BROWSER: https://login.tailscale.com/admin/dns
+  1. Under Nameservers, choose "Add nameserver", then "Custom".
+  2. Enter 94.140.14.14 and save. (This is AdGuard's free ad-blocking DNS.)
+  3. Do the same with 94.140.15.15, its backup.
+  4. Turn on "Override DNS servers".
+
+This works on every device connected to Tailscale. It can't block ads in
+YouTube or Instagram, because those come from the same place as the videos.
+If a site or app breaks, turn "Override DNS servers" off to check whether
+this is the cause.
+
+
+7. INSTALL THE CONTROL PANEL AND THE DASHBOARD
+----------------------------------------------
+LAPTOP: copy this folder to the server.
+      scp -r tinyvpn-open-source USER@SERVER_IP:
+
+SERVER:
+      cd ~/tinyvpn-open-source
+      ./install-server.sh
+  Don't use sudo for this one. It installs everything in ~/tinyvpn, starts it,
+  and makes it start with the server. If you have a ~/minecraft folder, it
+  also installs the backups. Run it again whenever you change the files.
+
+  If it says so, also run:
+      sudo loginctl enable-linger $USER
+
+Then, on any device signed in to your Tailscale account, open:
+      Control panel:  http://TS_IP:8080
+      Dashboard:      http://TS_IP:8080/dashboard
+
+Type http://, not https://. Use the address with numbers: iPhones can fail
+with "couldn't establish a secure connection" if you use the name.
+
+Only devices signed in with your own Tailscale account can open these pages.
+
+
+8. PASSWORDS AND EXTRA PERMISSIONS
+----------------------------------
+SERVER:
+  Choose the password for Kick, Start and Stop (6 characters or more). You
+  type it twice, and it must end with "Password saved.":
+      python3 ~/tinyvpn/panel.py --set-password
+
+  Allow the Kick button to block devices:
+      sudo ~/tinyvpn/setup-kick.sh
+
+  Allow Start and Stop for Minecraft and file sharing:
+      sudo ~/tinyvpn/setup-controls.sh
+  (This one checks both services, so it's meant for a server that has a
+  "minecraft" service. See step 12.)
+
+Five wrong passwords lock it for five minutes.
+
+
+9. USE THE CONTROL PANEL (VPN MANAGER)
+--------------------------------------
+Address: http://TS_IP:8080
+
+  - The light at the top shows whether the VPN is ready.
+  - Laptop VPN: turns the Linux laptop's VPN on or off from your phone. First,
+    in the laptop's TinyVPN app, turn on Settings > "Control from the PS4
+    panel".
+  - Your devices: shows who is online. Kick blocks a device from using the VPN
+    until you let it back in.
+  - iPhone buttons: Apple doesn't let a web page switch the VPN, so make two
+    shortcuts in the Shortcuts app. They need exactly these names:
+        VPN On    Tailscale "Connect", then "Use Exit Node" with SERVER
+        VPN Off   the Tailscale action that turns the exit node off
+    The panel's buttons then run them.
+  - To get it on your phone's home screen: Share > Add to Home Screen.
+
+
+10. USE THE DASHBOARD (PS4 MANAGER)
+-----------------------------------
+Address: http://TS_IP:8080/dashboard
+
+  - Top:                temperature, processor, memory, storage, time running
+  - Graphs:             temperature and VPN traffic, up to 24 hours back
+  - Connected devices:  each device's speed and total
+  - Minecraft server:   players, Start and Stop
+  - Minecraft backups:  last backup, and "Back up now"
+  - Automatic:          stop Minecraft when empty, phone alerts
+  - Services:           Start and Stop for the parts that are safe to stop
+  - Logged in and using the PS4, Plugged in and paired, Network
+  - What's running:     programs, busiest first
+
+Overheating guard: at 185 F for 15 seconds, it pauses your programs and closes
+the one that clearly caused the heat. At 167 F the rest continues. If pausing
+isn't enough, Minecraft saves and shuts down. The limits are at the top of
+cooler.py.
+
+
+11. PHONE ALERTS
+----------------
+  1. Install the free app "ntfy" on your phone.
+  2. Dashboard > Automatic > Phone alerts > Turn on. Copy the name it shows.
+  3. In ntfy: tap +, paste the name, Subscribe, and allow notifications.
+  4. Tap Test on the dashboard.
+
+Keep that name private: anyone who has it can read your alerts.
+
+Overheating alerts are critical. To let them through silent mode:
+  iPhone    ntfy > Settings > "Critical alerts for max priority"
+  Android   Settings > Apps > ntfy > Notifications > max priority >
+            override Do Not Disturb
+
+
+12. MINECRAFT (OPTIONAL)
+------------------------
+The backup, auto-stop and Start/Stop features expect:
+  - a Paper server in ~/minecraft, with the file paper.jar
+  - a service called "minecraft" that runs it in a tmux session called "mc"
+
+SERVER: create /etc/systemd/system/minecraft.service with this text. Replace
+USER, and lower 3G and 4G if the server has little memory.
+
+    [Unit]
+    Description=Minecraft server (Paper) running inside tmux
+    After=network-online.target
+    Wants=network-online.target
+
+    [Service]
+    Type=forking
+    User=USER
+    WorkingDirectory=/home/USER/minecraft
+    RemainAfterExit=yes
+    ExecStart=/usr/bin/tmux new-session -d -s mc "/usr/bin/java -Xms3G -Xmx4G -jar paper.jar --nogui"
+    ExecStop=/bin/sh -c '/usr/bin/tmux send-keys -t mc stop Enter; while /usr/bin/tmux has-session -t mc 2>/dev/null; do sleep 1; done'
+    TimeoutStopSec=120
+
+    [Install]
+    WantedBy=multi-user.target
+
+  Then:
+      sudo systemctl daemon-reload
+      sudo systemctl enable --now minecraft
+  Run ./install-server.sh again, so that it adds the backups.
+
+Backups are made at 4 AM by the server's clock, in ~/minecraft-backups. The
+last 7 are kept, plus the last 3 you made by hand.
+
+LAPTOP (Linux): copy each new backup to "PS4 Backups/Minecraft" in your home
+folder. The TinyVPN app must be set up first (step 13), because this uses its
+server name.
+      python3 laptop_backup.py --install
+
+Put a backup back: stop Minecraft on the dashboard first, then on the SERVER:
+      python3 ~/tinyvpn/keeper.py --restore
+The world you had is moved aside, not deleted.
+
+
+13. THE APPS
+------------
+Every app needs Tailscale installed and signed in on that device.
+
+Linux:
+      python3 app.py --install
+  Open TinyVPN from your apps menu. In Settings, choose "Tailscale" under
+  "Connect with", and enter SERVER as the exit node name.
+
+Windows:
+  1. Double-click build.bat in the "windows" folder. It makes TinyVPN.exe in
+     the main folder, using the compiler that comes with Windows.
+  2. If your server isn't called playstation4, put its name in a text file
+     called server.txt next to TinyVPN.exe.
+  3. To offer it on your control panel, copy TinyVPN.exe to ~/tinyvpn on the
+     server.
+
+Android (built on Linux; android/build.sh lists the tools it needs):
+      PANEL_IP=TS_IP NODE=SERVER TOOLS=FOLDER android/build.sh
+  Copy tinyvpn.apk to ~/tinyvpn on the server, then open the control panel on
+  the Android device to install it. Keep the two android.* files in
+  ~/.config/tinyvpn: updates need the same key.
+
+
+14. LET A FRIEND USE THE VPN
+----------------------------
+  1. https://login.tailscale.com/admin/machines > SERVER > Share. Send your
+     friend the link. They use their own Tailscale account.
+  2. They pick SERVER as exit node in Tailscale.
+
+They can use the VPN, but can't open your control panel or dashboard. Their
+internet traffic comes from your home address, so only share with people you
+trust.
+
+Optional: TinyVPN Lite, an Android app for friends with only the button, and a
+public page to download it from. FULL_NAME is the server's full name, like
+playstation4.something.ts.net.
+  LAPTOP:
+      TOOLS=FOLDER android/build.sh lite FULL_NAME
+      scp tinyvpn-lite.apk USER@SERVER_IP:tinyvpn/
+  SERVER:
+      cp services/tinyvpn-lite.service ~/.config/systemd/user/
+      systemctl --user daemon-reload
+      systemctl --user enable --now tinyvpn-lite
+      sudo tailscale funnel --bg 8081
+  The page is then at https://FULL_NAME for anyone on the internet. Installing
+  the app gives nobody access: that still takes your share link.
+
+
+15. IF SOMETHING DOESN'T WORK
+-----------------------------
+  No internet with the VPN on
+      The server is probably off or offline. Turn the VPN off on that device.
+  Slow downloads
+      Turn the VPN off at home. Everything takes a detour through the server.
+  The panel doesn't open
+      Check that Tailscale is connected on that device, that you typed
+      http://, and that you used the address with numbers.
+  A new part of the dashboard is missing
+      Reload the page, or close the app and open it again.
+  A password isn't accepted
+      Use the one from step 8, not your computer's. After five wrong tries,
+      wait five minutes.
+  See whether the parts are running (SERVER):
+      systemctl --user status tinyvpn-panel tinyvpn-cooler tinyvpn-keeper
+  Read what a part says (SERVER):
+      journalctl --user -u tinyvpn-panel -n 30
+  Restart a part (SERVER):
+      systemctl --user restart tinyvpn-panel
+
+
+16. UNDO IT
+-----------
+SERVER:
+  Panel, dashboard, guard and backups:
+      systemctl --user disable --now tinyvpn-panel tinyvpn-cooler tinyvpn-keeper tinyvpn-lite
+  Kick helper:
+      sudo systemctl disable --now tinyvpn-enforcer
+  Start/Stop permission:
+      sudo rm /etc/polkit-1/rules.d/50-tinyvpn.rules
+  Public page:
+      sudo tailscale funnel reset
+  Exit node:
+      sudo tailscale set --advertise-exit-node=false
+
+Your Minecraft world and backups aren't touched by any of this.
