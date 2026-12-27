@@ -2,7 +2,7 @@ TINYVPN: HOW IT WAS SET UP, STEP BY STEP
 ========================================
 
 What you end up with:
-  - A PS4 (or any Linux computer) that works as your own VPN server
+  - A PS4 (or any Linux computer) that works as your own VPN server 
   - Ad blocking on your devices
   - Control panel: turn the laptop's VPN on and off, see and kick devices
   - Dashboard:     temperature, traffic, what's running, start/stop buttons,
